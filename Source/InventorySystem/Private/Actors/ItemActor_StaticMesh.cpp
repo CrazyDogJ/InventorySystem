@@ -5,6 +5,7 @@
 #include "InventoryItemDefinition.h"
 #include "InventorySystemSettings.h"
 #include "Components/StaticMeshComponent.h"
+#include "TimerManager.h"
 
 AItemActor_StaticMesh::AItemActor_StaticMesh()
 {
@@ -20,7 +21,11 @@ void AItemActor_StaticMesh::NotifyHit(class UPrimitiveComponent* MyComp, AActor*
 	FVector NormalImpulse, const FHitResult& Hit)
 {
 	Super::NotifyHit(MyComp, Other, OtherComp, bSelfMoved, HitLocation, HitNormal, NormalImpulse, Hit);
-	Interact();
+	// A placed item that started with physics unlocked also needs a runtime identity on contact.
+	if (bReceiveHitAndDamage || (HasAnyFlags(RF_WasLoaded) && RootStaticMeshComponent->IsSimulatingPhysics()))
+	{
+		Interact();
+	}
 }
 
 float AItemActor_StaticMesh::TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent,
@@ -43,38 +48,52 @@ void AItemActor_StaticMesh::OnRep_ItemEntry()
 {
 	Super::OnRep_ItemEntry();
 
-	if (ItemEntry.ItemDefinition && ItemEntry.ItemDefinition->ItemActorDesc.IsValid())
+	if (HasAuthority())
 	{
-		if (const auto Desc = ItemEntry.ItemDefinition->ItemActorDesc.GetPtr<FItemActorDesc_Static>())
-		{
-			// These functions should only be called by authority.
-			if (HasAuthority())
-			{
-				RootStaticMeshComponent->SetStaticMesh(Desc->StaticMesh);
-				SetActorScale3D(Desc->Scale);
-			}
+		ApplyItemMeshSettings();
+	}
+	else
+	{
+		// Even material and collision setters can read the mesh while its component RepNotify is pending.
+		GetWorldTimerManager().SetTimerForNextTick(this, &ThisClass::ApplyItemMeshSettings);
+	}
+}
 
-			// Override material.
-			const auto Mats = Desc->OverrideMaterials;
-			if (!Mats.IsEmpty())
-			{
-				for (int i = 0; i < Mats.Num(); ++i)
-				{
-					if (const auto Mat = Mats[i])
-					{
-						RootStaticMeshComponent->SetMaterial(i, Mat);
-					}
-				}
-			}
-			
-			RootStaticMeshComponent->SetMassOverrideInKg(NAME_None, Desc->MassOverrideInKg, Desc->bShouldOverrideMass);
-			RootStaticMeshComponent->SetCollisionObjectType(Desc->CollisionChannel);
-			RootStaticMeshComponent->SetCollisionResponseToChannels(Desc->MeshCollisionResponseContainer);
-			const bool SimulatePhysics = Desc->bSimulatePhysics && !Desc->bLockPhysicsOnStart;
-			RootStaticMeshComponent->SetSimulatePhysics(SimulatePhysics);
-			RegisterWakeEvents(Desc->bSimulatePhysics && Desc->bLockPhysicsOnStart);
+void AItemActor_StaticMesh::ApplyItemMeshSettings()
+{
+	const auto* Desc = ItemEntry.ItemDefinition ? ItemEntry.ItemDefinition->ItemActorDesc.GetPtr<FItemActorDesc_Static>() : nullptr;
+	if (!Desc || !RootStaticMeshComponent)
+	{
+		return;
+	}
+
+	if (HasAuthority() || !RootStaticMeshComponent->GetIsReplicated())
+	{
+		RootStaticMeshComponent->SetStaticMesh(Desc->StaticMesh);
+		SetActorScale3D(Desc->Scale);
+	}
+
+	for (int32 Index = 0; Index < Desc->OverrideMaterials.Num(); ++Index)
+	{
+		if (UMaterialInterface* Material = Desc->OverrideMaterials[Index])
+		{
+			RootStaticMeshComponent->SetMaterial(Index, Material);
 		}
 	}
+
+	RootStaticMeshComponent->SetMassOverrideInKg(NAME_None, Desc->MassOverrideInKg, Desc->bShouldOverrideMass);
+	RootStaticMeshComponent->SetCollisionObjectType(Desc->CollisionChannel);
+	RootStaticMeshComponent->SetCollisionResponseToChannels(Desc->MeshCollisionResponseContainer);
+	if (HasAuthority() || !IsReplicatingMovement())
+	{
+		RootStaticMeshComponent->SetSimulatePhysics(Desc->bSimulatePhysics && !Desc->bLockPhysicsOnStart);
+	}
+	else
+	{
+		// Movement may have arrived before the root had a physics body.
+		SyncReplicatedPhysicsSimulation();
+	}
+	RegisterWakeEvents(Desc->bSimulatePhysics && Desc->bLockPhysicsOnStart);
 }
 
 void AItemActor_StaticMesh::RegisterWakeEvents(const bool bRegisterOrNot)

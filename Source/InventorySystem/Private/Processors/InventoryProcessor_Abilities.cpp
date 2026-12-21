@@ -139,30 +139,19 @@ void FItemFragment_Abilities::GiveToAbilitySystem(const TObjectPtr<UAbilitySyste
     }
 }
 
-bool UItemProcessor_Abilities::IsAbilityItem(const UInventoryItemInstance* InItemInstance)
-{
-	if (InItemInstance)
-	{
-		return InItemInstance->GetClass()->ImplementsInterface(UAbilityItem::StaticClass());
-	}
-
-	return false;
-}
-
-bool UItemProcessor_Abilities::GiveToAbilitySystem(UInventoryItemInstance* InItemInstance, UAbilitySystemComponent* ASC)
+bool UItemProcessor_Abilities::GiveToAbilitySystemByInstance(UInventoryItemInstance* InItemInstance, FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC)
 {
 	if (!InItemInstance || !ASC)
 	{
 		return false;
 	}
 
-	if (IsAbilityItem(InItemInstance) && InItemInstance->ItemDefinition)
+	if (InItemInstance->ItemDefinition)
 	{
 		if (const auto AbilitiesSet = InItemInstance->ItemDefinition->GetFragmentPtr<FItemFragment_Abilities>())
 		{
 			FAbilitySet_GrantedHandles OutGrantedHandles;
-			AbilitiesSet->GiveToAbilitySystem(ASC, OutGrantedHandles, InItemInstance);
-			IAbilityItem::Execute_SetAbilitySetGrantedHandles(InItemInstance, OutGrantedHandles);
+			AbilitiesSet->GiveToAbilitySystem(ASC, InHandles, InItemInstance);
 			return true;
 		}
 	}
@@ -170,26 +159,7 @@ bool UItemProcessor_Abilities::GiveToAbilitySystem(UInventoryItemInstance* InIte
 	return false;
 }
 
-bool UItemProcessor_Abilities::TakeFromAbilitySystem(UInventoryItemInstance* InItemInstance,
-	UAbilitySystemComponent* ASC)
-{
-	if (!InItemInstance || !ASC)
-	{
-		return false;
-	}
-
-	if (IsAbilityItem(InItemInstance))
-	{
-		auto GrantedHandles = IAbilityItem::Execute_GetAbilitySetGrantedHandles(InItemInstance);
-		GrantedHandles.TakeFromAbilitySystem(ASC);
-		IAbilityItem::Execute_SetAbilitySetGrantedHandles(InItemInstance, FAbilitySet_GrantedHandles());
-		return true;
-	}
-	
-	return false;
-}
-
-bool UItemProcessor_Abilities::GiveToAbilitySystemHandles(UInventoryItemDefinition* ItemDefinition, FAbilitySet_GrantedHandles& InHandles,
+bool UItemProcessor_Abilities::GiveToAbilitySystemByDefinition(UInventoryItemDefinition* ItemDefinition, FAbilitySet_GrantedHandles& InHandles,
 	UAbilitySystemComponent* ASC)
 {
 	if (!ItemDefinition)
@@ -199,7 +169,7 @@ bool UItemProcessor_Abilities::GiveToAbilitySystemHandles(UInventoryItemDefiniti
 	
 	if (const auto AbilitiesSet = ItemDefinition->GetFragmentPtr<FItemFragment_Abilities>())
 	{
-		AbilitiesSet->GiveToAbilitySystem(ASC, InHandles, ASC);
+		AbilitiesSet->GiveToAbilitySystem(ASC, InHandles, ItemDefinition);
 		return true;
 	}
 	
@@ -212,7 +182,7 @@ void UItemProcessor_Abilities::GiveToAbilitySystemStruct(const FItemFragment_Abi
 	InAbilities.GiveToAbilitySystem(ASC, InHandles, ASC);
 }
 
-bool UItemProcessor_Abilities::TakeFromAbilitySystemHandles(FAbilitySet_GrantedHandles& InHandles,
+bool UItemProcessor_Abilities::TakeFromAbilitySystem(FAbilitySet_GrantedHandles& InHandles,
                                                             UAbilitySystemComponent* ASC)
 {
 	if (!ASC)

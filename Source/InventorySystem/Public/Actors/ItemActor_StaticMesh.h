@@ -35,6 +35,9 @@ public:
 protected:
 	virtual void PostTransRuntime() override;
 	virtual void OnRep_ItemEntry() override;
+
+private:
+	void ApplyItemMeshSettings();
 };
 
 /** Default static mesh item actor. */

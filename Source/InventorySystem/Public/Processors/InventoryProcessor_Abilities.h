@@ -119,26 +119,6 @@ struct INVENTORYSYSTEM_API FItemFragment_Abilities
 							 UObject>& SourceObject = nullptr) const;
 };
 
-UINTERFACE(MinimalAPI)
-class UAbilityItem : public UInterface
-{
-	GENERATED_BODY()
-};
-
-class INVENTORYSYSTEM_API IAbilityItem
-{
-	GENERATED_BODY()
-
-public:
-	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Inventory System|Abilities")
-	FAbilitySet_GrantedHandles GetAbilitySetGrantedHandles() const;
-	virtual FAbilitySet_GrantedHandles GetAbilitySetGrantedHandles_Implementation() const { return FAbilitySet_GrantedHandles(); }
-
-	UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category = "Inventory System|Abilities")
-	void SetAbilitySetGrantedHandles(FAbilitySet_GrantedHandles InHandles);
-	virtual void SetAbilitySetGrantedHandles_Implementation(FAbilitySet_GrantedHandles InHandles) const {}
-};
-
 /** Item abilities functions for blueprint user. */
 UCLASS()
 class UItemProcessor_Abilities : public UBlueprintFunctionLibrary
@@ -146,20 +126,15 @@ class UItemProcessor_Abilities : public UBlueprintFunctionLibrary
 	GENERATED_BODY()
 
 public:
-	static bool IsAbilityItem(const UInventoryItemInstance* InItemInstance);
-	
 	UFUNCTION(BlueprintCallable, Category = "Inventory System|Abilities", BlueprintAuthorityOnly, DisplayName = "Give To Ability System by Item Instance")
-	static bool GiveToAbilitySystem(UInventoryItemInstance* InItemInstance, UAbilitySystemComponent* ASC);
-
-	UFUNCTION(BlueprintCallable, Category = "Inventory System|Abilities", BlueprintAuthorityOnly)
-	static bool TakeFromAbilitySystem(UInventoryItemInstance* InItemInstance, UAbilitySystemComponent* ASC);
+	static bool GiveToAbilitySystemByInstance(UInventoryItemInstance* InItemInstance, UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory System|Abilities", BlueprintAuthorityOnly, DisplayName = "Give To Ability System by Definition")
-	static bool GiveToAbilitySystemHandles(UInventoryItemDefinition* ItemDefinition, UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
+	static bool GiveToAbilitySystemByDefinition(UInventoryItemDefinition* ItemDefinition, UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory System|Abilities", BlueprintAuthorityOnly, DisplayName = "Give To Ability System by Struct")
 	static void GiveToAbilitySystemStruct(const FItemFragment_Abilities& InAbilities, UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
 	
 	UFUNCTION(BlueprintCallable, Category = "Inventory System|Abilities", BlueprintAuthorityOnly)
-	static bool TakeFromAbilitySystemHandles(UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
+	static bool TakeFromAbilitySystem(UPARAM(ref)FAbilitySet_GrantedHandles& InHandles, UAbilitySystemComponent* ASC);
 };
