@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -57,6 +57,10 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintPure)
 	UInventorySlotDataBase* GetSlotDataDefinitionCDO() const;
+
+#if WITH_EDITOR
+	virtual EDataValidationResult IsDataValid(FDataValidationContext& Context) const override;
+#endif
 	
 #if WITH_EDITORONLY_DATA
 	FOnItemDefinitionPropertyChanged PropertyChangedDelegate;

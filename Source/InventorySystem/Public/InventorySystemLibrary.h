@@ -45,6 +45,9 @@ public:
 	static void RemoveSlots(UPARAM(ref)FInventoryItemList& ItemList, TArray<int32> Indices);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory System|Inventory Manage")
+	static void EmptyAllSlots(UPARAM(ref)FInventoryItemList& ItemList);
+	
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "Inventory System|Inventory Manage")
 	static void EmptySlots(UPARAM(ref)FInventoryItemList& ItemList, TArray<int32> Indices);
 
 	UFUNCTION(BlueprintPure, Category = "Inventory System|Inventory Manage")

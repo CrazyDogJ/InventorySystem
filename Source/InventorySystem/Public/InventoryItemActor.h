@@ -25,6 +25,8 @@ private:
 	UPROPERTY(SaveGame)
 	FInventoryItemEntrySaveData InventorySnapshot;
 
+	// Deliberately not a UPROPERTY. A replacement spawned from this template must start unguarded.
+	bool bIsTransitioningToRuntime = false;
 	
 protected:
 	virtual void BeginPlay() override;
@@ -55,6 +57,8 @@ public:
 	void PostLoadItemEntry();
 public:
 #if WITH_EDITOR
+	virtual void PostRegisterAllComponents() override;
+	void ObserveItemDefinition();
 	// 修复：重新构造或更换物品定义时解除旧资产上的绑定。
 	TWeakObjectPtr<UInventoryItemDefinition> ObservedDefinition;
 	UFUNCTION(BlueprintCallable, CallInEditor, DisplayName = "Refresh Additional Item Slot Data", Category = "Item Actor")
@@ -69,6 +73,8 @@ public:
 	void TransToRuntimeActor();
 
 protected:
+	bool IsPlacedItem() const;
+
 	UFUNCTION()
 	virtual void OnRep_ItemEntry();
 	

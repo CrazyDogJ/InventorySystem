@@ -5,12 +5,12 @@
 #include "CoreMinimal.h"
 #include "InventoryItemActor.h"
 #include "InventoryUtility.h"
+#include "Engine/CollisionProfile.h"
 #include "ItemActor_StaticMesh.generated.h"
 
-/**
- * Item actor that contain static mesh.
- * Use damage to activate physics on this item actor.
- */
+struct FItemActorDesc_Static;
+
+/** Placed meshes can be activated once. Runtime meshes keep their physics profile even when asleep. */
 UCLASS()
 class INVENTORYSYSTEM_API AItemActor_StaticMesh : public AInventoryItemActor
 {
@@ -22,27 +22,29 @@ public:
 	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "Item Actor")
 	UStaticMeshComponent* RootStaticMeshComponent;
 
-	UPROPERTY(BlueprintReadOnly, VisibleAnywhere, Category = "Item Actor")
-	bool bReceiveHitAndDamage = false;
-	
 	virtual void NotifyHit(class UPrimitiveComponent* MyComp, AActor* Other, class UPrimitiveComponent* OtherComp, bool bSelfMoved, FVector HitLocation, FVector HitNormal, FVector NormalImpulse, const FHitResult& Hit) override;
 	virtual float TakeDamage(float DamageAmount, struct FDamageEvent const& DamageEvent, class AController* EventInstigator, AActor* DamageCauser) override;
 	
-	void RegisterWakeEvents(const bool bRegisterOrNot);
-
 	void Interact();
 	
 protected:
-	virtual void PostTransRuntime() override;
+	virtual void PostInitializeComponents() override;
+	virtual void BeginPlay() override;
 	virtual void OnRep_ItemEntry() override;
 
 private:
+	UFUNCTION()
+	void OnItemBeginOverlap(UPrimitiveComponent* OverlappedComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
+	const FItemActorDesc_Static* GetMeshDesc() const;
+	bool UsesRuntimeProfile(const FItemActorDesc_Static& Desc) const;
 	void ApplyItemMeshSettings();
 };
 
 /** Default static mesh item actor. */
 USTRUCT(BlueprintType)
-struct FItemActorDesc_Static : public FItemActorDescBase
+struct INVENTORYSYSTEM_API FItemActorDesc_Static : public FItemActorDescBase
 {
 	GENERATED_BODY()
 
@@ -64,7 +66,7 @@ struct FItemActorDesc_Static : public FItemActorDescBase
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Physics")
 	bool bSimulatePhysics = true;
 
-	/** Will lock physics on start. Usually used in overlapping placement item. */
+	/** Lock placed items until activation. Drops and restored runtime items always start unlocked. */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Physics", meta = (EditCondition = bSimulatePhysics))
 	bool bLockPhysicsOnStart = true;
 
@@ -76,13 +78,26 @@ struct FItemActorDesc_Static : public FItemActorDescBase
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Mass", meta = (EditCondition = bShouldOverrideMass, Units = "kg"))
 	float MassOverrideInKg = 1.0f;
 
-	/** Item object channel type. */
+	/** Used by locked placements and items without physics simulation. */
 	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Collision")
-	TEnumAsByte<ECollisionChannel> CollisionChannel = ECC_Visibility;
+	FCollisionProfileName StaticCollisionProfile;
 
-	/** Item object response container. */
-	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Collision")
-	FCollisionResponseContainer MeshCollisionResponseContainer;
+	/** Used by drops, activated items and placements with physics unlocked. */
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Collision", meta = (EditCondition = "bSimulatePhysics"))
+	FCollisionProfileName RuntimeCollisionProfile;
+
+	/** Only object channels set to Overlap on the static profile can trigger activation. */
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Activation", meta = (EditCondition = "bSimulatePhysics && bLockPhysicsOnStart"))
+	bool bActivateOnOverlap = true;
+
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Activation", meta = (EditCondition = "bSimulatePhysics && bLockPhysicsOnStart"))
+	bool bActivateOnDamage = true;
+
+	/** Blocking hits may impart an impulse before the item unlocks. */
+	UPROPERTY(BlueprintReadWrite, EditAnywhere, Category = "Activation", meta = (EditCondition = "bSimulatePhysics && bLockPhysicsOnStart"))
+	bool bActivateOnHit = false;
+
+	bool ResolveCollisionProfile(bool bRuntime, FName& OutName) const;
 
 	virtual TSubclassOf<AInventoryItemActor> GetItemActorClass() const override { return ItemActorClassOverride; }
 	virtual bool IsDataValid() const override { return ItemActorClassOverride && StaticMesh != nullptr; }

@@ -52,6 +52,18 @@ void UInventorySystemLibrary::RemoveSlots(FInventoryItemList& ItemList, TArray<i
 	ItemList.RemoveSlots(Indices);
 }
 
+void UInventorySystemLibrary::EmptyAllSlots(FInventoryItemList& ItemList)
+{
+	for (int i = 0; i < ItemList.ItemList.Num(); ++i)
+	{
+		if (ItemList.ItemList.IsValidIndex(i))
+		{
+			ItemList.ItemList[i].EmptySlot();
+			ItemList.MarkIndexChange(i);
+		}
+	}
+}
+
 void UInventorySystemLibrary::EmptySlots(FInventoryItemList& ItemList, TArray<int32> Indices)
 {
 	ItemList.EmptySlotByIndex(Indices, true);

@@ -1,9 +1,13 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 
 #include "InventoryItemDefinition.h"
 
 #include "InventorySlotData.h"
+#if WITH_EDITOR
+#include "Actors/ItemActor_StaticMesh.h"
+#include "Misc/DataValidation.h"
+#endif
 
 UInventoryItemDefinition::UInventoryItemDefinition()
 {
@@ -21,6 +25,28 @@ UInventorySlotDataBase* UInventoryItemDefinition::GetSlotDataDefinitionCDO() con
 }
 
 #if WITH_EDITOR
+EDataValidationResult UInventoryItemDefinition::IsDataValid(FDataValidationContext& Context) const
+{
+	EDataValidationResult Result = Super::IsDataValid(Context);
+	const auto* Desc = ItemActorDesc.GetPtr<FItemActorDesc_Static>();
+	if (!Desc) return Result;
+
+	FName Name;
+	if ((!Desc->bSimulatePhysics || Desc->bLockPhysicsOnStart) && !Desc->ResolveCollisionProfile(false, Name))
+	{
+		Context.AddError(FText::Format(NSLOCTEXT("InventorySystem", "InvalidStaticProfile",
+			"Static collision profile '{0}' is missing or incompatible with the selected activation events."), FText::FromName(Name)));
+		Result = EDataValidationResult::Invalid;
+	}
+	if (Desc->bSimulatePhysics && !Desc->ResolveCollisionProfile(true, Name))
+	{
+		Context.AddError(FText::Format(NSLOCTEXT("InventorySystem", "InvalidRuntimeProfile",
+			"Runtime collision profile '{0}' is missing or does not support physics simulation."), FText::FromName(Name)));
+		Result = EDataValidationResult::Invalid;
+	}
+	return Result == EDataValidationResult::Invalid ? Result : EDataValidationResult::Valid;
+}
+
 void UInventoryItemDefinition::PostEditChangeProperty(struct FPropertyChangedEvent& PropertyChangedEvent)
 {
 	Super::PostEditChangeProperty(PropertyChangedEvent);

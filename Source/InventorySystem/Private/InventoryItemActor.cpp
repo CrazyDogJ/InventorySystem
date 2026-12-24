@@ -6,6 +6,7 @@
 #include "InventoryItemDefinition.h"
 #include "InventorySaveGame.h"
 #include "InventorySlotData.h"
+#include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
@@ -45,16 +46,10 @@ void AInventoryItemActor::OnConstruction(const FTransform& Transform)
 	
 #if WITH_EDITOR
 	// Check item instance is updated.
-	if (auto* Previous = ObservedDefinition.Get()) Previous->PropertyChangedDelegate.RemoveAll(this);
-	ObservedDefinition.Reset();
-	if (GetWorld() && GetWorld()->IsEditorWorld() && ItemEntry.ItemDefinition)
+	ObserveItemDefinition();
+	if (ObservedDefinition.IsValid())
 	{
 		CheckShouldRefresh();
-		ObservedDefinition = ItemEntry.ItemDefinition;
-		if (auto* Definition = ObservedDefinition.Get())
-		{
-			Definition->PropertyChangedDelegate.AddUObject(this, &ThisClass::OnItemDefPropertyChanged);
-		}
 	}
 #endif
 	
@@ -116,6 +111,26 @@ void AInventoryItemActor::PostLoadItemEntry()
 }
 
 #if WITH_EDITOR
+void AInventoryItemActor::PostRegisterAllComponents()
+{
+	Super::PostRegisterAllComponents();
+	// Reopening a saved level does not necessarily rerun construction.
+	ObserveItemDefinition();
+}
+
+void AInventoryItemActor::ObserveItemDefinition()
+{
+	const UWorld* World = GetWorld();
+	UInventoryItemDefinition* Definition = World && World->IsEditorWorld() && !World->IsGameWorld() ? ItemEntry.ItemDefinition : nullptr;
+	if (ObservedDefinition.Get() == Definition) return;
+	if (auto* Previous = ObservedDefinition.Get()) Previous->PropertyChangedDelegate.RemoveAll(this);
+	ObservedDefinition = Definition;
+	if (Definition)
+	{
+		Definition->PropertyChangedDelegate.AddUObject(this, &ThisClass::OnItemDefPropertyChanged);
+	}
+}
+
 void AInventoryItemActor::RefreshItemInstance()
 {
 	if (ItemEntry.ItemDefinition)
@@ -149,6 +164,15 @@ void AInventoryItemActor::CheckShouldRefresh()
 
 void AInventoryItemActor::OnItemDefPropertyChanged(const FPropertyChangedEvent& PropertyChangedEvent)
 {
+	if (PropertyChangedEvent.GetMemberPropertyName() == GET_MEMBER_NAME_CHECKED(UInventoryItemDefinition, ItemActorDesc))
+	{
+		// Refresh the representation without replacing the item's slot data or instance.
+		Modify();
+		if (GetRootComponent()) GetRootComponent()->Modify();
+		OnRep_ItemEntry();
+		MarkPackageDirty();
+		return;
+	}
 	if (PropertyChangedEvent.GetMemberPropertyName() == GET_MEMBER_NAME_CHECKED(UInventoryItemDefinition, ItemSlotDataDefinition))
 	{
 		RefreshItemInstance();
@@ -175,11 +199,22 @@ void AInventoryItemActor::PostEditChangeChainProperty(struct FPropertyChangedCha
 
 #endif
 
+bool AInventoryItemActor::IsPlacedItem() const
+{
+#if WITH_EDITOR
+	// PIE can duplicate an unsaved editor actor without RF_WasLoaded.
+	if (GetWorld()->WorldType == EWorldType::PIE && IsActorInitialized() && IsNetStartupActor()) return true;
+#endif
+	return HasAnyFlags(RF_WasLoaded);
+}
+
 void AInventoryItemActor::TransToRuntimeActor()
 {
-	if (!HasAnyFlags(RF_WasLoaded) || !HasAuthority() || !ItemEntry.ItemDefinition) return;
+	if (bIsTransitioningToRuntime || !HasAuthority() || !IsPlacedItem() || IsActorBeingDestroyed() || !ItemEntry.ItemDefinition) return;
 	const auto* Desc = ItemEntry.ItemDefinition->ItemActorDesc.GetPtr<FItemActorDescBase>();
 	if (!Desc || !Desc->GetItemActorClass()) return;
+	// FinishSpawning can synchronously generate more overlaps before this actor is destroyed.
+	TGuardValue<bool> TransitionGuard(bIsTransitioningToRuntime, true);
 	FInventoryItemEntrySaveData Saved;
 	Saved.SaveEntry(ItemEntry);
 	const FTransform Transform = GetActorTransform();

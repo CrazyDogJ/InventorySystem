@@ -61,7 +61,7 @@ AActor* UItemActorFactory::SpawnActor(UObject* InAsset, ULevel* InLevel, const F
 	
 	// Item Actor Setup
 	auto NewItemActor = Cast<AInventoryItemActor>(NewActor);
-	UInventorySystemLibrary::SetupItemActor(NewItemActor, ItemDefAsset, false);
+	UInventorySystemLibrary::SetupItemActor(NewItemActor, ItemDefAsset, true);
 	
 	return NewActor;
 }
