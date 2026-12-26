@@ -1,4 +1,4 @@
-﻿// Fill out your copyright notice in the Description page of Project Settings.
+// Fill out your copyright notice in the Description page of Project Settings.
 
 #pragma once
 
@@ -17,6 +17,10 @@ class INVENTORYSYSTEMEDITOR_API UItemActorFactory : public UActorFactory
 
 public:
 	UItemActorFactory(const FObjectInitializer& ObjectInitializer);
+
+	// Only the migration tool supplies an existing entry in EditorReplacedActor.
+	// Ordinary replacements with a different asset still need default slot data.
+	bool bMigrateExistingEntry = false;
 
 	FItemActorDescBase* GetItemActorDesc(const FAssetData& AssetData);
 	

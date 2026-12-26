@@ -9,6 +9,45 @@
 #include "Components/SceneComponent.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
+#if WITH_EDITOR
+#include "PropertyPairsMap.h"
+#endif
+
+UObject* AInventoryItemActor::GetWorldItemDefinitionAsset() const
+{
+	return ItemEntry.ItemDefinition;
+}
+
+TSubclassOf<AActor> AInventoryItemActor::ResolveWorldItemClass(UObject* Definition)
+{
+	const auto* Asset = Cast<UInventoryItemDefinition>(Definition);
+	const auto* Desc = Asset ? Asset->ItemActorDesc.GetPtr<FItemActorDescBase>() : nullptr;
+	return Desc ? Desc->GetItemActorClass().Get() : nullptr;
+}
+
+#if WITH_EDITOR
+void AInventoryItemActor::GetActorDescProperties(FPropertyPairsMap& Properties) const
+{
+	Super::GetActorDescProperties(Properties);
+	if (ItemEntry.ItemDefinition)
+		Properties.AddProperty(TEXT("DefinitionPath"), FName(*ItemEntry.ItemDefinition->GetPathName()));
+}
+
+void AInventoryItemActor::EditorReplacedActor(AActor* OldActor)
+{
+	if (const auto* Previous = Cast<AInventoryItemActor>(OldActor);
+		Previous && ItemEntry.ItemDefinition && ItemEntry.ItemDefinition==Previous->ItemEntry.ItemDefinition)
+	{
+		FInventoryItemEntrySaveData Saved;
+		Saved.SaveEntry(Previous->ItemEntry);
+		Saved.LoadEntry(ItemEntry, this);
+		bShouldTickItem = Previous->bShouldTickItem;
+		ObserveItemDefinition();
+		OnRep_ItemEntry();
+	}
+	Super::EditorReplacedActor(OldActor);
+}
+#endif
 
 void AInventoryItemActor::OnEntryPickedUp_Implementation(int Index)
 {

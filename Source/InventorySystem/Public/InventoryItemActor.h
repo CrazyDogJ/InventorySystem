@@ -7,6 +7,7 @@
 #include "InventoryListContainer.h"
 #include "GameFramework/Actor.h"
 #include "InventorySaveGame.h"
+#include "StructUtils/InstancedStruct.h"
 #include "InventoryItemActor.generated.h"
 
 class UInventoryItemDefinition;
@@ -44,6 +45,17 @@ public:
 	// Inventory Entry Interface
 public:
 	AInventoryItemActor();
+
+	UFUNCTION(BlueprintPure, Category="Definition")
+	UObject* GetWorldItemDefinitionAsset() const;
+
+	UFUNCTION(BlueprintPure, Category="Definition")
+	static TSubclassOf<AActor> ResolveWorldItemClass(UObject* Definition);
+
+#if WITH_EDITOR
+	virtual void GetActorDescProperties(FPropertyPairsMap& Properties) const override;
+	virtual void EditorReplacedActor(AActor* OldActor) override;
+#endif
 	
 	virtual void OnConstruction(const FTransform& Transform) override;
 	

@@ -76,10 +76,17 @@ bool UItemProcessor_Stackable::PickupItemObject(FInventoryItemList& ItemList, UO
 				}
 				
 				// Trigger visual multicast.
-				if (const auto Container = Cast<UInventoryContainerComponent>(ItemList.OuterObject))
+				const auto FinalAddAmount = CachedAmount - Entry.GetStackAmount();
+				const auto FinalResult = FinalAddAmount != 0;
+				if (FinalResult)
 				{
-					Container->OnItemPickupUpClient(CachedItemDef, CachedAmount - Entry.GetStackAmount());
+					if (const auto Container = Cast<UInventoryContainerComponent>(ItemList.OuterObject))
+					{
+						Container->OnItemPickupUpClient(CachedItemDef, CachedAmount - Entry.GetStackAmount());
+					}
 				}
+				
+				return FinalResult;
 			}
 		}
 	}

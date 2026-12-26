@@ -118,6 +118,14 @@ void AItemActor_StaticMesh::OnRep_ItemEntry()
 	}
 }
 
+void AItemActor_StaticMesh::FellOutOfWorld(const class UDamageType& dmgType)
+{
+	if (!OnFellOutOfWorld())
+	{
+		Super::FellOutOfWorld(dmgType);
+	}
+}
+
 void AItemActor_StaticMesh::ApplyItemMeshSettings()
 {
 	const auto* Desc = GetMeshDesc();

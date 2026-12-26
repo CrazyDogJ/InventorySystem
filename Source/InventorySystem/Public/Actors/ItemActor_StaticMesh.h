@@ -27,10 +27,15 @@ public:
 	
 	void Interact();
 	
+	UFUNCTION(BlueprintImplementableEvent)
+	bool OnFellOutOfWorld();
+	
 protected:
 	virtual void PostInitializeComponents() override;
 	virtual void BeginPlay() override;
 	virtual void OnRep_ItemEntry() override;
+	
+	virtual void FellOutOfWorld(const class UDamageType& dmgType) override;
 
 private:
 	UFUNCTION()

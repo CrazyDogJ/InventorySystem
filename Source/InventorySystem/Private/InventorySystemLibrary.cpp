@@ -184,7 +184,8 @@ AInventoryItemActor* UInventorySystemLibrary::DropItemActor(const UObject* World
 	const auto World = WorldContextObject->GetWorld();
 	if (!World) return nullptr;
 
-	const auto NewItemActor = World->SpawnActorDeferred<AInventoryItemActor>(ActorClass, ActorTransform);
+	const auto NewItemActor = World->SpawnActorDeferred<AInventoryItemActor>(ActorClass, ActorTransform, 
+		nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn);
 	// 修复：生成被世界或类配置拒绝时保留原物品。
 	if (!IsValid(NewItemActor)) return nullptr;
 	NewItemActor->ItemEntry = ItemEntry;

@@ -56,12 +56,19 @@ AActor* UItemActorFactory::SpawnActor(UObject* InAsset, ULevel* InLevel, const F
 	const auto World = InLevel ? InLevel->GetWorld() : nullptr;
 	if (!World) return nullptr;
 	auto Transform = InTransform;
-	Transform.SetScale3D(ItemActorDesc->Scale);
-	const auto NewActor = World->SpawnActor(ItemActorDesc->GetItemActorClass(), &Transform);
+	FActorSpawnParameters Params(InSpawnParams);
+	Params.OverrideLevel = InLevel;
+	const bool bReplacing = bMigrateExistingEntry && Params.OverrideActorGuid.IsValid();
+	if (!bReplacing) Transform.SetScale3D(ItemActorDesc->Scale);
+	const auto NewActor = World->SpawnActor(ItemActorDesc->GetItemActorClass(), &Transform, Params);
 	
 	// Item Actor Setup
 	auto NewItemActor = Cast<AInventoryItemActor>(NewActor);
-	UInventorySystemLibrary::SetupItemActor(NewItemActor, ItemDefAsset, true);
+	if (IsValid(NewItemActor))
+	{
+		if (bReplacing) NewItemActor->ItemEntry.ItemDefinition = ItemDefAsset;
+		else UInventorySystemLibrary::SetupItemActor(NewItemActor, ItemDefAsset, true);
+	}
 	
 	return NewActor;
 }
